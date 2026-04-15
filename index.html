@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulador OTE — Rosi & Laura</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Inter', system-ui, sans-serif; background: #0a0f1e; color: #e2e8f0; min-height: 100vh; padding: 32px 24px; }
+  h1 { font-size: 1.4rem; font-weight: 700; color: #fff; margin-bottom: 4px; }
+  .subtitle { font-size: 0.8rem; color: #64748b; margin-bottom: 32px; }
+  .gold { color: #d4a843; }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 24px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 24px; margin-bottom: 24px; }
+  @media (max-width: 900px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+
+  .card { background: #111827; border: 1px solid #1e293b; border-radius: 12px; padding: 20px; }
+  .card h2 { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: #64748b; margin-bottom: 16px; }
+  .card h3 { font-size: 1rem; font-weight: 600; color: #fff; margin-bottom: 12px; }
+
+  label { display: block; font-size: 0.75rem; color: #94a3b8; margin-bottom: 4px; margin-top: 12px; }
+  label:first-of-type { margin-top: 0; }
+  input[type=number], input[type=range] { width: 100%; }
+  input[type=number] {
+    background: #1e293b; border: 1px solid #334155; border-radius: 8px;
+    color: #fff; font-size: 0.9rem; padding: 8px 12px; outline: none;
+    transition: border-color 0.15s;
+  }
+  input[type=number]:focus { border-color: #d4a843; }
+  input[type=range] { accent-color: #d4a843; cursor: pointer; }
+  .range-row { display: flex; align-items: center; gap: 12px; }
+  .range-val { font-size: 1.1rem; font-weight: 700; color: #fff; min-width: 80px; text-align: right; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+  th { text-align: left; color: #64748b; font-weight: 500; padding: 6px 8px; border-bottom: 1px solid #1e293b; }
+  td { padding: 6px 8px; }
+  tr:hover td { background: #1a2235; }
+  td input[type=number] { padding: 4px 8px; font-size: 0.82rem; }
+  .active-row td { background: #1a2a1a !important; }
+  .active-row td:last-child { color: #4ade80; font-weight: 600; }
+
+  .result-big { font-size: 1.8rem; font-weight: 800; color: #fff; }
+  .result-label { font-size: 0.72rem; color: #64748b; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; }
+  .result-sub { font-size: 0.78rem; color: #94a3b8; margin-top: 2px; }
+
+  .metric-row { display: flex; justify-content: space-between; align-items: flex-end; padding: 10px 0; border-bottom: 1px solid #1e293b; }
+  .metric-row:last-child { border-bottom: none; }
+  .metric-name { font-size: 0.82rem; color: #94a3b8; }
+  .metric-val { font-size: 0.95rem; font-weight: 600; color: #fff; }
+
+  .coc-bar { height: 12px; background: #1e293b; border-radius: 6px; overflow: hidden; margin-top: 8px; }
+  .coc-fill { height: 100%; border-radius: 6px; transition: width 0.4s, background 0.4s; }
+
+  .badge { display: inline-block; padding: 2px 10px; border-radius: 20px; font-size: 0.72rem; font-weight: 600; }
+  .badge-green { background: #14532d; color: #4ade80; }
+  .badge-yellow { background: #422006; color: #fb923c; }
+  .badge-red { background: #450a0a; color: #f87171; }
+
+  .divider { border: none; border-top: 1px solid #1e293b; margin: 16px 0; }
+  .highlight-box { background: #0f1f0f; border: 1px solid #166534; border-radius: 8px; padding: 12px 16px; }
+  .highlight-box.warn { background: #1c1000; border-color: #92400e; }
+  .highlight-box.danger { background: #1c0000; border-color: #7f1d1d; }
+</style>
+</head>
+<body>
+
+<h1>Simulador OTE <span class="gold">Rosi & Laura</span></h1>
+<p class="subtitle">Desenhe as faixas, ajuste os números e veja o COC em tempo real.</p>
+
+<!-- Parâmetros gerais -->
+<div class="grid-3">
+  <div class="card">
+    <h2>Meta & Faturamento</h2>
+    <label>Meta mensal da clínica (R$)</label>
+    <input type="number" id="meta" value="378000" step="1000" oninput="calc()">
+    <label>Faturamento do mês (R$)</label>
+    <div class="range-row">
+      <input type="range" id="faturamento_slider" min="0" max="600000" step="5000" value="378000" oninput="syncFat(this.value)">
+      <span class="range-val" id="fat_display">R$ 378.000</span>
+    </div>
+    <input type="number" id="faturamento" value="378000" step="5000" oninput="syncFatInput(this.value)">
+  </div>
+
+  <div class="card">
+    <h2>Rosi — Fixo</h2>
+    <label>Salário fixo (R$)</label>
+    <input type="number" id="rosi_fixo" value="2500" oninput="calc()">
+    <label>% da meta que Rosi responde</label>
+    <input type="number" id="rosi_pct_meta" value="100" min="1" max="100" oninput="calc()">
+  </div>
+
+  <div class="card">
+    <h2>Laura — Fixo</h2>
+    <label>Salário fixo (R$)</label>
+    <input type="number" id="laura_fixo" value="0" oninput="calc()">
+    <label>% da meta que Laura responde</label>
+    <input type="number" id="laura_pct_meta" value="100" min="1" max="100" oninput="calc()">
+  </div>
+</div>
+
+<!-- Faixas -->
+<div class="grid-2">
+  <div class="card">
+    <h3>Faixas Rosi</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>De (%)</th><th>Até (%)</th><th>Taxa (%)</th><th>Nome</th>
+        </tr>
+      </thead>
+      <tbody id="rosi_faixas">
+        <tr><td><input type="number" value="0"   oninput="calc()"></td><td><input type="number" value="69"  oninput="calc()"></td><td><input type="number" value="0.51" step="0.01" oninput="calc()"></td><td><input type="text" value="Abaixo"  style="background:#1e293b;border:1px solid #334155;border-radius:6px;color:#fff;padding:4px 8px;font-size:0.82rem;width:90px"></td></tr>
+        <tr><td><input type="number" value="70"  oninput="calc()"></td><td><input type="number" value="84"  oninput="calc()"></td><td><input type="number" value="0.96" step="0.01" oninput="calc()"></td><td><input type="text" value="Bronze"  style="background:#1e293b;border:1px solid #334155;border-radius:6px;color:#fff;padding:4px 8px;font-size:0.82rem;width:90px"></td></tr>
+        <tr><td><input type="number" value="85"  oninput="calc()"></td><td><input type="number" value="99"  oninput="calc()"></td><td><input type="number" value="1.23" step="0.01" oninput="calc()"></td><td><input type="text" value="Prata"   style="background:#1e293b;border:1px solid #334155;border-radius:6px;color:#fff;padding:4px 8px;font-size:0.82rem;width:90px"></td></tr>
+        <tr><td><input type="number" value="100" oninput="calc()"></td><td><input type="number" value="119" oninput="calc()"></td><td><input type="number" value="1.37" step="0.01" oninput="calc()"></td><td><input type="text" value="Ouro"    style="background:#1e293b;border:1px solid #334155;border-radius:6px;color:#fff;padding:4px 8px;font-size:0.82rem;width:90px"></td></tr>
+        <tr><td><input type="number" value="120" oninput="calc()"></td><td><input type="number" value="150" oninput="calc()"></td><td><input type="number" value="1.78" step="0.01" oninput="calc()"></td><td><input type="text" value="Diamante" style="background:#1e293b;border:1px solid #334155;border-radius:6px;color:#fff;padding:4px 8px;font-size:0.82rem;width:90px"></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h3>Faixas Laura</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>De (%)</th><th>Até (%)</th><th>Taxa (%)</th><th>Nome</th>
+        </tr>
+      </thead>
+      <tbody id="laura_faixas">
+        <tr><td><input type="number" value="0"   oninput="calc()"></td><td><input type="number" value="69"  oninput="calc()"></td><td><input type="number" value="0.00" step="0.01" oninput="calc()"></td><td><input type="text" value="Abaixo"  style="background:#1e293b;border:1px solid #334155;border-radius:6px;color:#fff;padding:4px 8px;font-size:0.82rem;width:90px"></td></tr>
+        <tr><td><input type="number" value="70"  oninput="calc()"></td><td><input type="number" value="84"  oninput="calc()"></td><td><input type="number" value="0.00" step="0.01" oninput="calc()"></td><td><input type="text" value="Bronze"  style="background:#1e293b;border:1px solid #334155;border-radius:6px;color:#fff;padding:4px 8px;font-size:0.82rem;width:90px"></td></tr>
+        <tr><td><input type="number" value="85"  oninput="calc()"></td><td><input type="number" value="99"  oninput="calc()"></td><td><input type="number" value="0.00" step="0.01" oninput="calc()"></td><td><input type="text" value="Prata"   style="background:#1e293b;border:1px solid #334155;border-radius:6px;color:#fff;padding:4px 8px;font-size:0.82rem;width:90px"></td></tr>
+        <tr><td><input type="number" value="100" oninput="calc()"></td><td><input type="number" value="119" oninput="calc()"></td><td><input type="number" value="0.00" step="0.01" oninput="calc()"></td><td><input type="text" value="Ouro"    style="background:#1e293b;border:1px solid #334155;border-radius:6px;color:#fff;padding:4px 8px;font-size:0.82rem;width:90px"></td></tr>
+        <tr><td><input type="number" value="120" oninput="calc()"></td><td><input type="number" value="150" oninput="calc()"></td><td><input type="number" value="0.00" step="0.01" oninput="calc()"></td><td><input type="text" value="Diamante" style="background:#1e293b;border:1px solid #334155;border-radius:6px;color:#fff;padding:4px 8px;font-size:0.82rem;width:90px"></td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Resultados -->
+<div class="grid-2">
+  <div class="card">
+    <h2>Resultado por pessoa</h2>
+    <div class="metric-row">
+      <span class="metric-name">Atingimento da meta</span>
+      <span class="metric-val" id="r_ating">—</span>
+    </div>
+
+    <hr class="divider">
+    <div style="font-size:0.78rem;color:#64748b;margin-bottom:8px;font-weight:600">ROSI</div>
+    <div class="metric-row">
+      <span class="metric-name">Faixa ativa</span>
+      <span class="metric-val" id="r_rosi_faixa">—</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-name">Comissão variável</span>
+      <span class="metric-val" id="r_rosi_var">—</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-name">Total (fixo + variável)</span>
+      <span class="metric-val gold" id="r_rosi_total">—</span>
+    </div>
+
+    <hr class="divider">
+    <div style="font-size:0.78rem;color:#64748b;margin-bottom:8px;font-weight:600">LAURA</div>
+    <div class="metric-row">
+      <span class="metric-name">Faixa ativa</span>
+      <span class="metric-val" id="r_laura_faixa">—</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-name">Comissão variável</span>
+      <span class="metric-val" id="r_laura_var">—</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-name">Total (fixo + variável)</span>
+      <span class="metric-val gold" id="r_laura_total">—</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>COC — Custo sobre Faturamento</h2>
+    <div class="metric-row">
+      <span class="metric-name">Total fixo (Rosi + Laura)</span>
+      <span class="metric-val" id="r_total_fixo">—</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-name">Total variável (comissões)</span>
+      <span class="metric-val" id="r_total_var">—</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-name">Custo total</span>
+      <span class="metric-val" id="r_total">—</span>
+    </div>
+    <hr class="divider">
+    <div class="result-label">COC sobre faturamento</div>
+    <div class="result-big" id="r_coc">—</div>
+    <div class="coc-bar"><div class="coc-fill" id="r_coc_bar" style="width:0%"></div></div>
+    <div style="display:flex;justify-content:space-between;font-size:0.7rem;color:#475569;margin-top:4px">
+      <span>0%</span><span>3%</span><span>5%</span><span>7%</span><span>10%+</span>
+    </div>
+    <hr class="divider">
+    <div id="r_status_box" class="highlight-box">
+      <div id="r_status_text" style="font-size:0.85rem;font-weight:600"></div>
+      <div id="r_status_sub" style="font-size:0.75rem;color:#94a3b8;margin-top:4px"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+function brl(v) {
+  return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function getFaixas(tbodyId) {
+  const rows = document.getElementById(tbodyId).querySelectorAll('tr');
+  return Array.from(rows).map(r => {
+    const inputs = r.querySelectorAll('input');
+    return {
+      min: parseFloat(inputs[0].value) || 0,
+      max: parseFloat(inputs[1].value) || 0,
+      taxa: parseFloat(inputs[2].value) || 0,
+      nome: inputs[3].value || '—',
+    };
+  });
+}
+
+function findFaixa(pct, faixas) {
+  const sorted = [...faixas].sort((a, b) => a.min - b.min);
+  let result = sorted[0];
+  for (const f of sorted) {
+    if (pct >= f.min) result = f;
+    else break;
+  }
+  return result;
+}
+
+function syncFat(v) {
+  document.getElementById('faturamento').value = v;
+  document.getElementById('fat_display').textContent = 'R$ ' + parseInt(v).toLocaleString('pt-BR');
+  calc();
+}
+function syncFatInput(v) {
+  const n = parseInt(v) || 0;
+  document.getElementById('faturamento_slider').value = Math.min(n, 600000);
+  document.getElementById('fat_display').textContent = 'R$ ' + n.toLocaleString('pt-BR');
+  calc();
+}
+
+function calc() {
+  const meta = parseFloat(document.getElementById('meta').value) || 0;
+  const fat  = parseFloat(document.getElementById('faturamento').value) || 0;
+
+  const rosiFix    = parseFloat(document.getElementById('rosi_fixo').value) || 0;
+  const rosiPctMeta = parseFloat(document.getElementById('rosi_pct_meta').value) || 100;
+  const lauraFix   = parseFloat(document.getElementById('laura_fixo').value) || 0;
+  const lauraPctMeta = parseFloat(document.getElementById('laura_pct_meta').value) || 100;
+
+  const rosiFaixas  = getFaixas('rosi_faixas');
+  const lauraFaixas = getFaixas('laura_faixas');
+
+  const rosiMeta  = meta * rosiPctMeta / 100;
+  const lauraMeta = meta * lauraPctMeta / 100;
+
+  const pctAting = meta > 0 ? (fat / meta) * 100 : 0;
+
+  const rosiFaixa  = findFaixa(pctAting, rosiFaixas);
+  const lauraFaixa = findFaixa(pctAting, lauraFaixas);
+
+  const rosiVar  = fat * rosiFaixa.taxa / 100;
+  const lauraVar = fat * lauraFaixa.taxa / 100;
+
+  const rosiTotal  = rosiFix + rosiVar;
+  const lauraTotal = lauraFix + lauraVar;
+  const totalFixo  = rosiFix + lauraFix;
+  const totalVar   = rosiVar + lauraVar;
+  const totalCusto = rosiTotal + lauraTotal;
+  const coc = fat > 0 ? (totalCusto / fat) * 100 : 0;
+
+  // Highlight faixa ativa nas tabelas
+  ['rosi_faixas', 'laura_faixas'].forEach((id, idx) => {
+    const faixas = idx === 0 ? rosiFaixas : lauraFaixas;
+    const ativa  = idx === 0 ? rosiFaixa  : lauraFaixa;
+    document.getElementById(id).querySelectorAll('tr').forEach((row, i) => {
+      row.classList.toggle('active-row', faixas[i] === ativa);
+    });
+  });
+
+  document.getElementById('r_ating').textContent   = pctAting.toFixed(1) + '%';
+  document.getElementById('r_rosi_faixa').textContent  = rosiFaixa.nome;
+  document.getElementById('r_rosi_var').textContent    = brl(rosiVar);
+  document.getElementById('r_rosi_total').textContent  = brl(rosiTotal);
+  document.getElementById('r_laura_faixa').textContent = lauraFaixa.nome;
+  document.getElementById('r_laura_var').textContent   = brl(lauraVar);
+  document.getElementById('r_laura_total').textContent = brl(lauraTotal);
+  document.getElementById('r_total_fixo').textContent  = brl(totalFixo);
+  document.getElementById('r_total_var').textContent   = brl(totalVar);
+  document.getElementById('r_total').textContent       = brl(totalCusto);
+  document.getElementById('r_coc').textContent         = coc.toFixed(2) + '%';
+
+  // Barra COC (escala 0–10%)
+  const barPct = Math.min((coc / 10) * 100, 100);
+  const bar = document.getElementById('r_coc_bar');
+  bar.style.width = barPct + '%';
+  bar.style.background = coc <= 5 ? '#22c55e' : coc <= 7 ? '#f59e0b' : '#ef4444';
+
+  // Status
+  const box  = document.getElementById('r_status_box');
+  const txt  = document.getElementById('r_status_text');
+  const sub  = document.getElementById('r_status_sub');
+  if (coc <= 5) {
+    box.className = 'highlight-box';
+    txt.textContent = '✓ COC saudável';
+    txt.style.color = '#4ade80';
+    sub.textContent = 'Custo com equipe dentro do limite recomendado (≤ 5% do faturamento).';
+  } else if (coc <= 7) {
+    box.className = 'highlight-box warn';
+    txt.textContent = '⚠ COC em atenção';
+    txt.style.color = '#fb923c';
+    sub.textContent = 'Custo entre 5% e 7%. Aceitável em meses de transição, mas ajuste as faixas.';
+  } else {
+    box.className = 'highlight-box danger';
+    txt.textContent = '✗ COC elevado';
+    txt.style.color = '#f87171';
+    sub.textContent = 'Custo acima de 7% do faturamento. Revise as taxas das faixas.';
+  }
+}
+
+calc();
+</script>
+</body>
+</html>
